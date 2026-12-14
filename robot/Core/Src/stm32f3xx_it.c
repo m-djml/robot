@@ -22,9 +22,6 @@
 #include "stm32f3xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "adpcm.h"
-#ifdef USE_DAC
-#endif
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -44,9 +41,6 @@
 
 /* Private variables ---------------------------------------------------------*/
 /* USER CODE BEGIN PV */
-tTwoByte newSample;
-extern AudioElement AudioFile;
-extern uint8_t AudioFileToPlay;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/

@@ -22,15 +22,8 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdbool.h>
-//#include <st7735.h>
-//#include <fonts.h>
-//#include <GFX_FUNCTIONS.h>
 #include <string.h>
 #include <stdio.h>
-//#include "adpcm.h"
-//#include "fatcat.h"
-//#include "Image.h"
-//#include "ringtone1.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -75,7 +68,7 @@ UART_HandleTypeDef huart2;
 
 int32_t pwm_val = 0;
 bool direction = 0;
-uint8_t ringtone1[54334];
+
 uint8_t accel_update = 0;
 uint8_t RX_BUFFER[BUFFER_LEN];
 uint8_t TX_BUFFER[BUFFER_LEN];
@@ -103,15 +96,6 @@ volatile int text_timeout = 100; // timeout = text_timeout * hal delay
 uint16_t txData;
 uint8_t stat = 0;
 int txIndex;
-void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
-	if (htim->Instance == TIM3) {
-		txData = ((uint16_t) ringtone1[txIndex + 1] << 8) | ringtone1[txIndex];
-		txIndex = txIndex + 2;
-		if (txIndex > 54334)
-			txIndex = 0;
-		//HAL_I2S_Transmit(&hi2s3, &txData, 1, 10);
-	}
-}
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
 	if (huart->Instance == USART1) {
@@ -184,13 +168,15 @@ void MPU6050_Init(void) {
 		Data = 0x07;
 		HAL_I2C_Mem_Write(&hi2c1, MPU6050_ADDR, 0x19, 1, &Data, 1, 1000);
 		// Set accelerometer configuration in ACCEL_CONFIG Register
-		Data = 0x00; // XA_ST=0,YA_ST=0,ZA_ST=0, FS_SEL=0 -> <strong>±</strong> 2g
+		Data = 0x10; // XA_ST=0,YA_ST=0,ZA_ST=0, FS_SEL=0 -> ± 8g
 		HAL_I2C_Mem_Write(&hi2c1, MPU6050_ADDR, ACCEL_CONFIG_REG, 1, &Data, 1,
 				1000);
+
 		// Set Gyroscopic configuration in GYRO_CONFIG Register
-		Data = 0x00; // XG_ST=0,YG_ST=0,ZG_ST=0, FS_SEL=0 -> <strong>±</strong> 250 ̐/s
+		/*Data = 0x00; // XG_ST=0,YG_ST=0,ZG_ST=0, FS_SEL=0 -> ± 250 /s
 		HAL_I2C_Mem_Write(&hi2c1, MPU6050_ADDR, GYRO_CONFIG_REG, 1, &Data, 1,
-				1000);
+				1000);*/
+
 		// 2. Activer le filtre passe-bas numérique (CONFIG)
 		// Écrit 0x05 dans le registre 0x1A pour éliminer les oscillations de bruit
 		Data = 0x01;
@@ -206,9 +192,9 @@ void MPU6050_Read_Accel(void) {
 	Accel_X_RAW = (int16_t) (Rec_Data[0] << 8 | Rec_Data[1]);
 	Accel_Y_RAW = (int16_t) (Rec_Data[2] << 8 | Rec_Data[3]);
 	Accel_Z_RAW = (int16_t) (Rec_Data[4] << 8 | Rec_Data[5]);
-	Ax = (float) Accel_X_RAW / 16384.0;
-	Ay = (float) Accel_Y_RAW / 16384.0;
-	Az = (float) Accel_Z_RAW / 16384.0;
+	Ax = (float) Accel_X_RAW / 4096.0;
+	Ay = (float) Accel_Y_RAW / 4096.0;
+	Az = (float) Accel_Z_RAW / 4096.0;
 }
 
 /* USER CODE END 0 */
@@ -256,10 +242,7 @@ int main(void)
 //	HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2);
 
 	HAL_UART_Receive_IT(&huart1, &rx1, MSG_SIZE);
-	//ST7735_Init(0);
-	//ST7735_DrawImage(0, 0, ST7735_WIDTH, ST7735_HEIGHT, image_data_Image);
-	//HAL_Delay(3000);
-	//fillScreen(BLACK);
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -269,44 +252,21 @@ int main(void)
 
 		HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_5);
 
-		char res[25] = "";
+		char res[30] = "";
 
 		//HAL_UART_Transmit(&huart2, &stat, 1, 100);
 		//HAL_UART_Transmit(&huart2, "\n", 1, 100);
 
 		uint32_t now = HAL_GetTick();
 
-		if (now - last_sample >= 10) {
+		if (now - last_sample >= 10) { // fréquence d'échantillonage 100Hz (1000/10ms)
 			last_sample += 10;
 			MPU6050_Read_Accel();
 			sprintf(res, "%d,%d,%d\r\n", (int16_t)Accel_X_RAW, (int16_t)Accel_Y_RAW, (int16_t)Accel_Z_RAW);
 			HAL_UART_Transmit(&huart2, (uint8_t*) res, strlen(res), 100);
 		}
 
-		//sprintf(buf, "\e[1;1H\e[2J");
-		//HAL_UART_Transmit(&huart2, (uint8_t*) buf, 10, 100);
 
-//		if (text_request == 1) {
-//
-//			/*if (text_timeout == 0) {
-//				text_timeout = 100;
-//				text_request = 0;
-//			}
-//			else {*/
-//				ST7735_SetRotation(0);
-//				ST7735_WriteString(0, 0, (char*) &rx1, Font_11x18, CYAN, BLACK);
-//				text_request = 0;
-//				//text_timeout -= 1;
-//			//}
-//			//lcd_buf[0] = rx1;
-//			//lcd_buf[10] = '\0';
-//			//ST7735_WriteString(0, 0, lcd_buf, Font_11x18, RED, BLACK);
-//			// if not black ?... --> hal gettick
-//			//fillScreen(BLACK);
-//
-//		//} else {
-//			//fillScreen(BLACK);
-//		}
 
 		/*
 		 // AT MODE
@@ -319,15 +279,6 @@ int main(void)
 		 }
 		 }
 		 HAL_Delay(2000);
-		 */
-
-		// continuous servo
-		// 100 = STOP
-		/*
-		 for (int i = 0; i < 1500; i+=100) {
-		 __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, i);
-		 HAL_Delay(1000);
-		 }
 		 */
 
 //		faire avancer les wheels
